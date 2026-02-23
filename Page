@@ -1,0 +1,190 @@
+Build a full-featured mobile app interface similar to
+Agent Session
+Merged
+
+Diff
+
+Logs
+
+Prompt
+
+.gitignore
+New
++++ 41
+
+README.md
++++ 60
+--- 1
+
+app/favicon.ico
+
+app/globals.css
+New
++++ 82
+
+app/layout.tsx
+New
++++ 54
+
+app/page.tsx
+New
++++ 159
+'use client';
+ 
+import { useState } from 'react';
+import { useChatStore } from '@/lib/store/chatStore';
+import { MessageList } from '@/components/chat/MessageList';
+import { ChatInput } from '@/components/chat/ChatInput';
+import { Plus, Search, Pin, Trash2, MoreVertical } from 'lucide-react';
+import { cn, truncate, formatRelativeTime } from '@/lib/utils';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+ 
+export default function ChatPage() {
+  const {
+    conversations,
+    activeConversationId,
+    isTyping,
+    setActiveConversation,
+    createConversation,
+    deleteConversation,
+    pinConversation,
+    sendMessage,
+    getActiveConversation,
+  } = useChatStore();
+ 
+  const [showConversations, setShowConversations] = useState(false);
+  const activeConversation = getActiveConversation();
+ 
+  const handleNewConversation = () => {
+    createConversation();
+    setShowConversations(false);
+  };
+ 
+  const sortedConversations = [...conversations].sort((a, b) => {
+    if (a.pinned && !b.pinned) return -1;
+    if (!a.pinned && b.pinned) return 1;
+    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+  });
+ 
+  return (
+    <div className="flex h-full flex-col bg-gray-950">
+      <header className="flex items-center gap-3 border-b border-white/10 bg-gray-950/95 backdrop-blur-xl px-4 py-3">
+        <button
+          onClick={() => setShowConversations(true)}
+          className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-red-600 text-lg shadow-lg shadow-orange-500/20 active:scale-95 transition-transform"
+        >
+          🦞
+        </button>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-sm font-semibold text-white truncate">
+            {activeConversation?.title ?? 'OpenClaw'}
+          </h1>
+          <p className="text-xs text-green-400 flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" />
+            Online · AI Ready
+          </p>
+        </div>
+        <button
+          onClick={handleNewConversation}
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-white/40 hover:text-white hover:bg-white/10 transition-all"
+        >
+          <Plus className="h-5 w-5" />
+        </button>
+        <button
+          onClick={() => setShowConversations(true)}
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-white/40 hover:text-white hover:bg-white/10 transition-all"
+        >
+          <Search className="h-5 w-5" />
+        </button>
+      </header>
+ 
+      <MessageList
+        messages={activeConversation?.messages ?? []}
+        isTyping={isTyping}
+      />
+ 
+      <ChatInput onSend={sendMessage} disabled={isTyping} />
+ 
+      <Dialog open={showConversations} onOpenChange={setShowConversations}>
+        <DialogContent className="max-w-md max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle>Conversations</DialogTitle>
+          </DialogHeader>
+ 
+          <div className="space-y-1 overflow-y-auto max-h-[60vh]">
+            <button
+              onClick={handleNewConversation}
+              className="flex w-full items-center gap-3 rounded-xl border border-dashed border-white/20 p-3.5 text-white/50 hover:border-orange-500/50 hover:text-orange-400 transition-all"
+            >
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/5 border border-white/10">
+                <Plus className="h-4 w-4" />
+              </div>
+              <span className="text-sm">New Conversation</span>
+            </button>
+ 
+            {sortedConversations.map((conv) => (
+              <div
+                key={conv.id}
+                className={cn(
+                  'group flex items-center gap-3 rounded-xl p-3.5 cursor-pointer transition-all',
+                  activeConversationId === conv.id
+                    ? 'bg-orange-500/15 border border-orange-500/30'
+                    : 'hover:bg-white/5 border border-transparent'
+                )}
+                onClick={() => {
+                  setActiveConversation(conv.id);
+                  setShowConversations(false);
+                }}
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500/20 to-red-500/20 text-base border border-orange-500/20">
+                  🦞
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-white truncate">
+                    {conv.pinned && <Pin className="h-3 w-3 inline mr-1 text-orange-400" />}
+                    {conv.title}
+                  </p>
+                  <p className="text-xs text-white/40 truncate mt-0.5">
+                    {conv.messages[conv.messages.length - 1]
+                      ? truncate(conv.messages[conv.messages.length - 1].content, 40)
+                      : 'No messages yet'}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <span className="text-[10px] text-white/30">
+                    {formatRelativeTime(new Date(conv.updatedAt))}
+                  </span>
+                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        pinConversation(conv.id);
+                      }}
+                      className="p-1 rounded text-white/30 hover:text-orange-400 transition-colors"
+                    >
+                      <Pin className="h-3 w-3" />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteConversation(conv.id);
+                      }}
+                      className="p-1 rounded text-white/30 hover:text-red-400 transition-colors"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
